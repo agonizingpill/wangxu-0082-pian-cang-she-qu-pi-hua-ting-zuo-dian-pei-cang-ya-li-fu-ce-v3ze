@@ -1,7 +1,7 @@
 """Manage separate physical trial evidence and a uniquely occupied loan."""
 from pydantic import BaseModel
 from core.errors import DomainError
-from domain import pressure_review, seat_inventory as inv, static_maps
+from domain import pressure_recheck, pressure_review, seat_inventory as inv, static_maps
 
 
 class LoanInput(BaseModel):
@@ -21,7 +21,9 @@ def signature(conn,row,data,actor):
     ):
         raise DomainError(409,"Both empty and loaded static levels and latched brackets must be witnessed")
     if any(s["relative_residual"]>s["maximum_residual"] for s in scores):
-        raise DomainError(409,"Static pressure distribution is outside its reconstructed reference")
+        rechecked=pressure_recheck.recheck_scores(conn,code)
+        if len(rechecked)!=2 or any(s["relative_residual"]>s["maximum_residual"] for s in rechecked):
+            raise DomainError(409,"Static pressure distribution is outside its reconstructed reference")
     grant=conn.execute(
         "INSERT INTO pad_loans(fitting,hull,pad,ticket,approved_by) VALUES (%s,%s,%s,%s,%s) RETURNING *",
         (code,row["hull"],row["pad"],data.ticket,actor),

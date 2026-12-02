@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends
 from core.access import allow
 from core.db import transaction
-from domain import pad_checkout, pressure_review, seat_inventory as inv, static_maps
+from domain import pad_checkout, pressure_recheck, pressure_review, seat_inventory as inv, static_maps
 
 router=APIRouter(tags=["Boat seat pad static fittings"])
 
@@ -44,7 +44,7 @@ def fitting(code:inv.Code,_user=Depends(allow())):
         row=inv.load(conn,code)
         ledger=conn.execute("SELECT * FROM pad_loans WHERE fitting=%s",(code,)).fetchone()
         return {"fitting":row,"maps":static_maps.tests(conn,code),"projection":pressure_review.scores(conn,code),
-                "loan":ledger}
+                "loan":ledger,"recheck":pressure_recheck.detail(conn,code)}
 
 
 @router.post("/fittings/{code}/maps",status_code=201)
@@ -57,6 +57,18 @@ def add_map(code:inv.Code,data:static_maps.TrialInput,user=Depends(allow("operat
 def estimate(code:inv.Code,_user=Depends(allow("operator","admin"))):
     with transaction() as conn:
         return pressure_review.queue(conn,inv.load(conn,code,lock=True,phase="setup"))
+
+
+@router.post("/fittings/{code}/recheck/scan",status_code=202)
+def scan(code:inv.Code,_user=Depends(allow("operator","admin"))):
+    with transaction() as conn:
+        return pressure_recheck.queue_scan(conn,inv.load(conn,code,lock=True,phase="assessed"))
+
+
+@router.post("/fittings/{code}/recheck/remeasurements",status_code=201)
+def remeasure(code:inv.Code,data:pressure_recheck.RemeasureInput,user=Depends(allow("operator"))):
+    with transaction() as conn:
+        return pressure_recheck.submit(conn,inv.load(conn,code,lock=True),data,user["username"])
 
 
 @router.post("/fittings/{code}/loan",status_code=201)

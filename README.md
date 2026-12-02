@@ -18,6 +18,8 @@ curl http://127.0.0.1:18661/health
 5. 主管复核两次扣合和台面偏移、空载与带载均通过后签垫。另一艇的替借申请不能再用同一在借实体。
 6. 实物归还时登记 `BACK`，完成波次，再允许下一艇按新一份已通过的台架记录借垫。
 
+排线松动会让空载和带载在同一个测点读偏。原判超线后，`POST /fittings/{code}/recheck/scan` 逐点试遮：两态每次遮去同一点、用原参考重训，找到唯一一个遮去后两态都达标的测点才立案收补测；找不到或不止一个都不收。立案后场员用 `POST /fittings/{code}/recheck/remeasurements` 按状态各录一份该点补测值，断线重试返回已收记录、不重复收数。两份收齐才开一单全点复判（同时提交也只开一单），复判用补测值替换疑点读数、对照原参考重训。复判两态达标且原台架见证合格才签垫。`GET /fittings/{code}` 的 `recheck` 段可查疑点、该点原读数、补测值和复判结果。
+
 每状态 24 组六点校准图。先按各状态历史标准化，再学习低维核坐标和带正则的重建，用标准化 RMSE 及训练误差 Q90 确定阈值。实体卡要求实际留证独立于模型。
 
 五服务为 Python 3.11/FastAPI、PostgreSQL、Redis、worker、Nginx。代码见 `backend/domain`，约束见 `backend/migrations`，种子 `backend/scripts/seed_demo.py`。状态与角色见 `001_core.sql`、`020_static_fittings.sql`、`static_maps.py`。本地安装依赖并配置数据库、Redis 和 JWT，在 `backend` 运行 `uvicorn main:app` 与 `python -m core.queue_worker`。许可证见 [LICENSE](LICENSE)。
